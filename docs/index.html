@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>流控平台数据看板</title>
+  <link rel="stylesheet" href="https://unpkg.com/@antv/s2/dist/s2.min.css">
+  <script src="https://unpkg.com/@antv/s2/dist/s2.min.js"></script>
+  <style>
+    @font-face {
+      font-family: 'MTNewDigitalDisplay-Regular';
+      src: url('https://s3plus.meituan.net/moshu-sql-iconfont/MTNewDigitalDisplay-Regular.otf') format('opentype');
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'MTNewDigitalDisplay-Medium';
+      src: url('https://s3plus.meituan.net/moshu-sql-iconfont/MTNewDigitalDisplay-Medium.otf') format('opentype');
+      font-style: normal;
+      font-display: swap;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'PingFangSC-Regular', 'Microsoft YaHei', sans-serif;
+      background: linear-gradient(135deg, #0a1628 0%, #1a2a4a 50%, #0d1b2e 100%);
+      min-height: 100vh;
+      color: #fff;
+    }
+
+    .container {
+      width: 100%;
+      padding: 24px;
+      max-width: 1800px;
+      margin: 0 auto;
+    }
+
+    /* 头部 */
+    .header {
+      background: rgba(50, 113, 237, 0.1);
+      border: 1px solid rgba(50, 113, 237, 0.3);
+      border-radius: 12px;
+      padding: 20px 24px;
+      margin-bottom: 20px;
+    }
+
+    .header-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+
+    .header h1 {
+      font-size: 22px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .header .logo {
+      width: 28px;
+      height: 28px;
+      background: url('https://s3plus.meituan.net/moshu-sql-iconfont/moshu.png') no-repeat center;
+      background-size: contain;
+      filter: brightness(0) invert(1);
+    }
+
+    .header .experiment-info {
+      font-size: 13px;
+      color: rgba(255, 255, 255, 0.7);
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .experiment-info .tag {
+      background: rgba(50, 113, 237, 0.2);
+      padding: 4px 12px;
+      border-radius: 4px;
+      color: #51C4FD;
+    }
+
+    /* 筛选器 */
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      padding: 16px 20px;
+      background: rgba(26, 42, 74, 0.5);
+      border-radius: 8px;
+      align-items: center;
+    }
+
+    .filter-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .filter-label {
+      font-size: 13px;
+      color: rgba(255, 255, 255, 0.7);
+    }
+
+    .filter-tabs {
+      display: flex;
+      gap: 4px;
+      background: rgba(0, 0, 0, 0.2);
+      padding: 3px;
+      border-radius: 6px;
+    }
+
+    .filter-tab {
+      padding: 6px 14px;
+      font-size: 12px;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all 0.2s;
+      color: rgba(255, 255, 255, 0.6);
+    }
+
+    .filter-tab.active {
+      background: #3271ED;
+      color: #fff;
+    }
+
+    .filter-tab:hover:not(.active) {
+      background: rgba(50, 113, 237, 0.3);
+    }
+
+    .filter-select {
+      background: rgba(0, 0, 0, 0.3);
+      border: 1px solid rgba(50, 113, 237, 0.3);
+      color: #fff;
+      padding: 6px 12px;
+      border-radius: 4px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .filter-select option {
+      background: #1a2a4a;
+    }
+
+    /* Tab切换 */
+    .tab-nav {
+      display: flex;
+      gap: 4px;
+      margin-bottom: 20px;
+      background: rgba(26, 42, 74, 0.5);
+      padding: 6px;
+      border-radius: 10px;
+    }
+
+    .tab-btn {
+      flex: 1;
+      padding: 12px 20px;
+      font-size: 14px;
+      font-weight: 500;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s;
+      background: transparent;
+      color: rgba(255, 255, 255, 0.6);
+      text-align: center;
+    }
+
+    .tab-btn.active {
+      background: linear-gradient(135deg, #3271ED, #51C4FD);
+      color: #fff;
+      box-shadow: 0 4px 12px rgba(50, 113, 237, 0.4);
+    }
+
+    .tab-btn:hover:not(.active) {
+      background: rgba(50, 113, 237, 0.2);
+    }
+
+    .tab-content {
+      display: none;
+    }
+
+    .tab-content.active {
+      display: block;
+    }
+
+    /* 数据表格卡片 */
+    .table-section {
+      margin-bottom: 24px;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .section-title {
+      font-size: 15px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .section-title::before {
+      content: '';
+      width: 4px;
+      height: 16px;
+      background: linear-gradient(180deg, #3271ED, #51C4FD);
+      border-radius: 2px;
+    }
+
+    .section-badge {
+      font-size: 11px;
+      padding: 3px 10px;
+      background: rgba(50, 113, 237, 0.2);
+      border-radius: 4px;
+      color: #51C4FD;
+    }
+
+    .table-card {
+      background: rgba(255, 255, 255, 0.98);
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+    }
+
+    .table-wrapper {
+      padding: 0;
+      overflow-x: auto;
+    }
+
+    /* S2表格自定义样式 */
+    .s2-container {
+      min-height: 200px;
+    }
+
+    /* 指标说明 */
+    .metrics-legend {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+      padding: 16px;
+      background: rgba(26, 42, 74, 0.4);
+      border-radius: 8px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+    }
+
+    .legend-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+
+    .legend-dot.primary { background: #3271ED; }
+    .legend-dot.success { background: #21B584; }
+    .legend-dot.warning { background: #FFC90A; }
+
+    /* 底部信息 */
+    .footer {
+      text-align: center;
+      padding: 16px;
+      color: rgba(255, 255, 255, 0.4);
+      font-size: 11px;
+      border-top: 1px solid rgba(50, 113, 237, 0.1);
+      margin-top: 20px;
+    }
+
+    /* 指标类型标签 */
+    .metric-type-tag {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 3px;
+      font-size: 10px;
+      margin-right: 4px;
+    }
+
+    .metric-type-tag.baseline { background: #e8e8e8; color: #666; }
+    .metric-type-tag.normalized { background: #e3f2fd; color: #1976d2; }
+    .metric-type-tag.abs-diff { background: #fff3e0; color: #e65100; }
+    .metric-type-tag.rel-diff { background: #e8f5e9; color: #2e7d32; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- 头部 -->
+    <div class="header">
+      <div class="header-top">
+        <h1>
+          <div class="logo"></div>
+          流控平台数据看板
+        </h1>
+        <div class="experiment-info">
+          <span>实验Key: <span class="tag">ab_arena_menpiaofuchi</span></span>
+          <span>实验名称: <span class="tag">票务扶持实验</span></span>
+        </div>
+      </div>
+
+      <!-- 筛选器 -->
+      <div class="filters">
+        <div class="filter-group">
+          <span class="filter-label">数据粒度:</span>
+          <div class="filter-tabs" id="dataScopeTabs">
+            <div class="filter-tab active" data-scope="item">扶持品粒度</div>
+            <div class="filter-tab" data-scope="query">限定搜词</div>
+            <div class="filter-tab" data-scope="supply">限定供给</div>
+            <div class="filter-tab" data-scope="core">大盘核心</div>
+          </div>
+        </div>
+
+        <div class="filter-group">
+          <span class="filter-label">统计日期:</span>
+          <span style="color: #51C4FD; font-size: 12px;">2025-10-01 ~ 2025-10-08</span>
+        </div>
+
+        <div class="filter-group">
+          <span class="filter-label">实验组:</span>
+          <select class="filter-select" id="expGroupSelect">
+            <option value="all">全部</option>
+            <option value="control">对照组</option>
+            <option value="exp1">实验组1</option>
+            <option value="exp2">实验组2</option>
+          </select>
+        </div>
+
+        <div class="filter-group">
+          <span class="filter-label">统计方式:</span>
+          <div class="filter-tabs" id="statTypeTabs">
+            <div class="filter-tab active" data-type="cumulative">多天累计</div>
+            <div class="filter-tab" data-type="daily">多天日均</div>
+            <div class="filter-tab" data-type="byday">按天数据</div>
+          </div>
+        </div>
+
+        <div class="filter-group" id="bizFilter" style="display: none;">
+          <span class="filter-label">归属业务:</span>
+          <select class="filter-select">
+            <option value="all">全部</option>
+            <option value="daocan">到餐</option>
+            <option value="waimai">外卖</option>
+            <option value="jiudian">酒店</option>
+            <option value="menpiao">门票</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- 指标说明 -->
+    <div class="metrics-legend">
+      <div class="legend-item">
+        <div class="legend-dot primary"></div>
+        <span>搜索QV/UV - 流量曝光指标</span>
+      </div>
+      <div class="legend-item">
+        <div class="legend-dot success"></div>
+        <span>点击QV/UV - 用户互动指标</span>
+      </div>
+      <div class="legend-item">
+        <div class="legend-dot warning"></div>
+        <span>支付订单/GTV - 商业转化指标</span>
+      </div>
+      <div class="legend-item">
+        <span style="color: rgba(255,255,255,0.5);">UV_CTR = 点击UV/搜索UV</span>
+      </div>
+      <div class="legend-item">
+        <span style="color: rgba(255,255,255,0.5);">UV_CXR = 搜索支付UV/搜索UV</span>
+      </div>
+    </div>
+
+    <!-- Tab切换 - 数据粒度对应不同展示 -->
+    <div id="tabContent">
+      <!-- 扶持品粒度 -->
+      <div class="tab-content active" id="itemContent">
+        <!-- 非染色口径数据 -->
+        <div class="table-section">
+          <div class="section-header">
+            <div class="section-title">非染色口径数据（请求粒度）</div>
+            <span class="section-badge">扶持品粒度 · 限定搜词 · 限定供给</span>
+          </div>
+          <div class="table-card">
+            <div class="table-wrapper">
+              <div id="itemNonDyedTable" class="s2-container"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 染色口径数据 -->
+        <div class="table-section">
+          <div class="section-header">
+            <div class="section-title">染色口径数据</div>
+            <span class="section-badge">扶持品粒度 · 限定搜词 · 限定供给</span>
+          </div>
+          <div class="table-card">
+            <div class="table-wrapper">
+              <div id="itemDyedTable" class="s2-container"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 限定搜词 -->
+      <div class="tab-content" id="queryContent">
+        <div class="table-section">
+          <div class="section-header">
+            <div class="section-title">非染色口径数据（请求粒度）</div>
+            <span class="section-badge">限定搜词 · 限定供给</span>
+          </div>
+          <div class="table-card">
+            <div class="table-wrapper">
+              <div id="queryNonDyedTable" class="s2-container"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="table-section">
+          <div class="section-header">
+            <div class="section-title">染色口径数据</div>
+            <span class="section-badge">限定搜词 · 限定供给</span>
+          </div>
+          <div class="table-card">
+            <div class="table-wrapper">
+              <div id="queryDyedTable" class="s2-container"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 限定供给 -->
+      <div class="tab-content" id="supplyContent">
+        <div class="table-section">
+          <div class="section-header">
+            <div class="section-title">非染色口径数据（请求粒度）</div>
+            <span class="section-badge">限定供给</span>
+          </div>
+          <div class="table-card">
+            <div class="table-wrapper">
+              <div id="supplyNonDyedTable" class="s2-container"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="table-section">
+          <div class="section-header">
+            <div class="section-title">染色口径数据</div>
+            <span class="section-badge">限定供给</span>
+          </div>
+          <div class="table-card">
+            <div class="table-wrapper">
+              <div id="supplyDyedTable" class="s2-container"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 大盘核心 -->
+      <div class="tab-content" id="coreContent">
+        <div class="table-section">
+          <div class="section-header">
+            <div class="section-title">非染色口径数据（请求粒度）</div>
+            <span class="section-badge">大盘核心</span>
+          </div>
+          <div class="table-card">
+            <div class="table-wrapper">
+              <div id="coreNonDyedTable" class="s2-container"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="table-section">
+          <div class="section-header">
+            <div class="section-title">染色口径数据</div>
+            <span class="section-badge">大盘核心</span>
+          </div>
+          <div class="table-card">
+            <div class="table-wrapper">
+              <div id="coreDyedTable" class="s2-container"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 底部 -->
+    <div class="footer">
+      魔数BI · 流控平台数据看板 · 生成时间: 2026-03-24 · 实验周期: 2025-10-01 ~ 2025-10-08
+    </div>
+  </div>
+
+  <script>
+    // ========== 数据定义 ==========
+    // 模拟实验数据（基于PRD中的SQL结构）
+    const experimentGroups = [
+      { code: 'control', name: '对照组' },
+      { code: 'exp1', name: '实验组1' },
+      { code: 'exp2', name: '实验组2' }
+    ];
+
+    const bizTypes = ['到餐', '外卖', '酒店', '门票'];
+
+    // 核心指标定义
+    const metrics = [
+      { code: 'search_qv', name: '搜索QV', desc: '用户利用搜索词表达诉求并获取相关信息的行为数' },
+      { code: 'click_qv', name: '点击QV', desc: '有点击行为的Query搜索数' },
+      { code: 'search_order_cnt', name: '搜索支付订单量', desc: '通过搜索入口产生订单数量' },
+      { code: 'search_uv', name: '搜索UV', desc: '发起Query搜索的用户数' },
+      { code: 'click_uv', name: '点击UV', desc: '有点击行为的Query搜索用户数' },
+      { code: 'intention_uv', name: '意向UV', desc: '访问意向页面的用户数量' },
+      { code: 'search_pay_uv', name: '搜索支付UV', desc: '通过搜索入口产生交易的用户数量' },
+      { code: 'search_gtv', name: '搜索实付GTV', desc: '通过搜索入口产生的订单实付金额' },
+      { code: 'uv_ctr', name: 'UV_CTR', desc: '点击UV/搜索UV', isRate: true },
+      { code: 'uv_cxr', name: 'UV_CXR', desc: '搜索支付UV/搜索UV', isRate: true }
+    ];
+
+    // 生成模拟数据
+    function generateMockData(withBiz = false) {
+      const data = [];
+      const baselineValues = {
+        control: {
+          search_qv: 125000, click_qv: 15000, search_order_cnt: 920,
+          search_uv: 98000, click_uv: 12800, intention_uv: 2900,
+          search_pay_uv: 780, search_gtv: 138000,
+          uv_ctr: 0.1306, uv_cxr: 0.00796
+        },
+        exp1: {
+          search_qv: 128000, click_qv: 16800, search_order_cnt: 1130,
+          search_uv: 102000, click_uv: 14500, intention_uv: 3500,
+          search_pay_uv: 970, search_gtv: 170000,
+          uv_ctr: 0.1422, uv_cxr: 0.00951
+        },
+        exp2: {
+          search_qv: 130000, click_qv: 17500, search_order_cnt: 1270,
+          search_uv: 104000, click_uv: 15200, intention_uv: 3900,
+          search_pay_uv: 1090, search_gtv: 191000,
+          uv_ctr: 0.1462, uv_cxr: 0.01048
+        }
+      };
+
+      if (withBiz) {
+        bizTypes.forEach(biz => {
+          experimentGroups.forEach(group => {
+            const base = baselineValues[group.code];
+            const bizFactor = Math.random() * 0.3 + 0.7;
+
+            // 对照组基准值
+            const baseline = {};
+            metrics.forEach(m => {
+              baseline[m.code] = Math.round(base[m.code] * bizFactor * (m.isRate ? 1 : 1));
+            });
+
+            data.push({
+              biz_type: biz,
+              exp_group: group.name,
+              metric_type: '基准值',
+              ...baseline
+            });
+
+            if (group.code !== 'control') {
+              // 归一值
+              const normalized = {};
+              metrics.forEach(m => {
+                normalized[m.code] = Math.round(baseline[m.code] * (1 + Math.random() * 0.15));
+              });
+              data.push({
+                biz_type: biz,
+                exp_group: group.name,
+                metric_type: '归一值',
+                ...normalized
+              });
+
+              // 绝对差值
+              const absDiff = {};
+              metrics.forEach(m => {
+                absDiff[m.code] = normalized[m.code] - baseline[m.code];
+              });
+              data.push({
+                biz_type: biz,
+                exp_group: group.name,
+                metric_type: '绝对差值',
+                ...absDiff
+              });
+
+              // 相对差值
+              const relDiff = {};
+              metrics.forEach(m => {
+                relDiff[m.code] = ((normalized[m.code] - baseline[m.code]) / baseline[m.code] * 100).toFixed(2) + '%';
+              });
+              data.push({
+                biz_type: biz,
+                exp_group: group.name,
+                metric_type: '相对差值',
+                ...relDiff
+              });
+            }
+          });
+        });
+      } else {
+        experimentGroups.forEach(group => {
+          const base = baselineValues[group.code];
+
+          // 对照组基准值
+          const baseline = {};
+          metrics.forEach(m => {
+            baseline[m.code] = base[m.code];
+          });
+          data.push({
+            exp_group: group.name,
+            metric_type: '基准值',
+            ...baseline
+          });
+
+          if (group.code !== 'control') {
+            // 归一值
+            const normalized = {};
+            metrics.forEach(m => {
+              normalized[m.code] = Math.round(base[m.code] * (1 + (group.code === 'exp1' ? 0.12 : 0.18)));
+            });
+            data.push({
+              exp_group: group.name,
+              metric_type: '归一值',
+              ...normalized
+            });
+
+            // 绝对差值
+            const absDiff = {};
+            metrics.forEach(m => {
+              absDiff[m.code] = normalized[m.code] - baseline[m.code];
+            });
+            data.push({
+              exp_group: group.name,
+              metric_type: '绝对差值',
+              ...absDiff
+            });
+
+            // 相对差值
+            const relDiff = {};
+            metrics.forEach(m => {
+              relDiff[m.code] = ((normalized[m.code] - baseline[m.code]) / baseline[m.code] * 100).toFixed(2) + '%';
+            });
+            data.push({
+              exp_group: group.name,
+              metric_type: '相对差值',
+              ...relDiff
+            });
+          }
+        });
+      }
+
+      return data;
+    }
+
+    // ========== S2表格配置 ==========
+    const isPercentField = (name) => /率|百分比|percent|%|占比|CTR|CXR/i.test(name);
+
+    const numberFormatter = (val, isPercent = false) => {
+      if (val === null || val === undefined || val === '') return '--';
+      if (typeof val === 'string' && val.includes('%')) return val;
+      if (typeof val !== 'number') return String(val);
+      if (isPercent) return (val * 100).toFixed(2) + '%';
+      return val.toLocaleString('zh-CN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+    };
+
+    // 创建S2表格
+    function createS2Table(containerId, data, withBiz = false) {
+      const container = document.getElementById(containerId);
+      if (!container) return;
+
+      const containerWidth = container.offsetWidth || 1000;
+
+      const dimensions = withBiz
+        ? [{ code: 'biz_type', name: '归属业务', type: 'TEXT' }, { code: 'exp_group', name: '实验分组', type: 'TEXT' }, { code: 'metric_type', name: '指标类型', type: 'TEXT' }]
+        : [{ code: 'exp_group', name: '实验分组', type: 'TEXT' }, { code: 'metric_type', name: '指标类型', type: 'TEXT' }];
+
+      const metricFields = metrics.map(m => ({
+        field: m.code,
+        name: m.name,
+        formatter: val => numberFormatter(val, m.isRate)
+      }));
+
+      const fieldTypeMap = {};
+      [...dimensions, ...metrics].forEach(f => { fieldTypeMap[f.code] = f; });
+
+      class CustomDataCell extends S2.DataCell {
+        getTextStyle() {
+          const base = super.getTextStyle();
+          const cfg = fieldTypeMap[this.meta.valueField];
+          return Object.assign({}, base, {
+            textAlign: (cfg && cfg.type === 'NUMBER') ? 'right' : 'center',
+          });
+        }
+      }
+
+      const dataCfg = {
+        fields: {
+          columns: [...dimensions.map(d => d.code), ...metrics.map(m => m.code)],
+        },
+        meta: [
+          ...dimensions.map(d => ({ field: d.code, name: d.name })),
+          ...metricFields
+        ],
+        data: data,
+      };
+
+      const rowHeight = 36;
+      const rowCount = data.length;
+      const totalHeight = Math.min(400, 36 + rowCount * rowHeight + 10);
+
+      const options = {
+        width: containerWidth,
+        height: totalHeight,
+        dataCell: (viewMeta, spreadsheet) => new CustomDataCell(viewMeta, spreadsheet),
+        interaction: {
+          copy: { enable: true },
+          hoverHighlight: true,
+          hoverFocus: true,
+        },
+        style: {
+          layoutWidthType: 'adaptive',
+          colCell: { height: 36 },
+          rowCell: { height: rowHeight },
+        },
+      };
+
+      const s2 = new S2.TableSheet(container, dataCfg, options);
+      s2.setThemeCfg({ name: 'gray' });
+      s2.setTheme({
+        background: { color: '#FFFFFF' },
+        colCell: {
+          text: { fontSize: 12, fill: '#656A72', fontWeight: 500, opacity: 1, textAlign: 'center' },
+          bolderText: { fontSize: 12, fill: '#656A72', fontWeight: 500, opacity: 1 },
+          cell: {
+            backgroundColor: '#F0F4F8',
+            interactionState: { prepareSelect: { borderColor: '#3271ED' } }
+          },
+        },
+        dataCell: {
+          text: { fontSize: 12, fill: '#111925', fontWeight: 'normal', opacity: 1 },
+          cell: {
+            padding: { top: 0, right: 8, bottom: 0, left: 8 },
+            backgroundColor: '#FFFFFF',
+            crossBackgroundColor: '#FAFBFC',
+            interactionState: {
+              selected: { backgroundColor: '#E8F1FF', borderColor: '#3271ED', borderWidth: 1 },
+              hoverFocus: { backgroundColor: '#F0F6FF' },
+            },
+          },
+        },
+        rowCell: {
+          text: { fontSize: 12, fill: '#3271ED', fontWeight: 500, opacity: 1 },
+          cell: {
+            backgroundColor: '#F7F8FA',
+            interactionState: { prepareSelect: { borderColor: '#3271ED' } }
+          },
+        },
+      });
+      s2.render();
+
+      return s2;
+    }
+
+    // ========== 初始化 ==========
+    document.addEventListener('DOMContentLoaded', () => {
+      // 数据粒度Tab切换
+      const scopeTabs = document.querySelectorAll('#dataScopeTabs .filter-tab');
+      const tabContents = document.querySelectorAll('.tab-content');
+      const bizFilter = document.getElementById('bizFilter');
+
+      scopeTabs.forEach(tab => {
+        tab.addEventListener('click', () => {
+          scopeTabs.forEach(t => t.classList.remove('active'));
+          tab.classList.add('active');
+
+          const scope = tab.dataset.scope;
+          tabContents.forEach(tc => tc.classList.remove('active'));
+
+          // 显示/隐藏业务筛选
+          bizFilter.style.display = (scope === 'query' || scope === 'core') ? 'flex' : 'none';
+
+          // 切换内容
+          document.getElementById(scope + 'Content').classList.add('active');
+
+          // 延迟初始化表格
+          setTimeout(() => initTables(scope), 100);
+        });
+      });
+
+      // 初始化扶持品粒度表格
+      initTables('item');
+    });
+
+    function initTables(scope) {
+      const withBiz = (scope === 'query' || scope === 'core');
+
+      // 根据scope初始化对应表格
+      switch(scope) {
+        case 'item':
+          createS2Table('itemNonDyedTable', generateMockData(false), false);
+          createS2Table('itemDyedTable', generateMockData(false), false);
+          break;
+        case 'query':
+          createS2Table('queryNonDyedTable', generateMockData(true), true);
+          createS2Table('queryDyedTable', generateMockData(true), true);
+          break;
+        case 'supply':
+          createS2Table('supplyNonDyedTable', generateMockData(false), false);
+          createS2Table('supplyDyedTable', generateMockData(false), false);
+          break;
+        case 'core':
+          createS2Table('coreNonDyedTable', generateMockData(true), true);
+          createS2Table('coreDyedTable', generateMockData(true), true);
+          break;
+      }
+    }
+  </script>
+</body>
+</html>
+

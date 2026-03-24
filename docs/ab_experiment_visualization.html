@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AB实验数据分析 - 票务扶持实验</title>
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.6.0/dist/echarts.min.js"></script>
+  <style>
+    @font-face {
+      font-family: 'MTNewDigitalDisplay-Regular';
+      src: url('https://s3plus.meituan.net/moshu-sql-iconfont/MTNewDigitalDisplay-Regular.otf') format('opentype');
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'MTNewDigitalDisplay-Medium';
+      src: url('https://s3plus.meituan.net/moshu-sql-iconfont/MTNewDigitalDisplay-Medium.otf') format('opentype');
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'MTNewDigitalDisplay-Bold';
+      src: url('https://s3plus.meituan.net/moshu-sql-iconfont/MTNewDigitalDisplay-Bold.otf') format('opentype');
+      font-style: normal;
+      font-display: swap;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'PingFangSC-Regular', 'Microsoft YaHei', sans-serif;
+      background: linear-gradient(135deg, #0a1628 0%, #1a2a4a 50%, #0d1b2e 100%);
+      min-height: 100vh;
+      color: #fff;
+    }
+
+    .container {
+      width: 100%;
+      padding: 30px;
+      max-width: 1600px;
+      margin: 0 auto;
+    }
+
+    .header {
+      text-align: center;
+      margin-bottom: 40px;
+      padding: 30px;
+      background: rgba(50, 113, 237, 0.1);
+      border: 1px solid rgba(50, 113, 237, 0.3);
+      border-radius: 16px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .header::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, #3271ED, transparent);
+    }
+
+    .header h1 {
+      font-size: 28px;
+      font-weight: 600;
+      color: #fff;
+      margin-bottom: 12px;
+      letter-spacing: 2px;
+    }
+
+    .header .subtitle {
+      font-size: 14px;
+      color: rgba(255, 255, 255, 0.7);
+    }
+
+    .header .meta {
+      display: flex;
+      justify-content: center;
+      gap: 30px;
+      margin-top: 20px;
+      font-size: 13px;
+      color: rgba(255, 255, 255, 0.6);
+    }
+
+    .meta-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .meta-item::before {
+      content: '';
+      width: 6px;
+      height: 6px;
+      background: #3271ED;
+      border-radius: 50%;
+    }
+
+    .metrics-row {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 20px;
+      margin-bottom: 30px;
+    }
+
+    .metric-card {
+      background: linear-gradient(145deg, rgba(50, 113, 237, 0.15), rgba(50, 113, 237, 0.05));
+      border: 1px solid rgba(50, 113, 237, 0.25);
+      border-radius: 12px;
+      padding: 24px;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+      transition: all 0.3s ease;
+    }
+
+    .metric-card:hover {
+      transform: translateY(-4px);
+      border-color: rgba(50, 113, 237, 0.5);
+      box-shadow: 0 8px 32px rgba(50, 113, 237, 0.2);
+    }
+
+    .metric-card::after {
+      content: '';
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, #3271ED, #51C4FD);
+    }
+
+    .metric-card .label {
+      font-size: 13px;
+      color: rgba(255, 255, 255, 0.7);
+      margin-bottom: 12px;
+    }
+
+    .metric-card .value {
+      font-family: 'MTNewDigitalDisplay-Medium', sans-serif;
+      font-size: 32px;
+      color: #51C4FD;
+      margin-bottom: 8px;
+    }
+
+    .metric-card .trend {
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+
+    .trend.up { color: #21B584; }
+    .trend.down { color: #F57AAD; }
+
+    .chart-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 24px;
+      margin-bottom: 30px;
+    }
+
+    .chart-card {
+      background: rgba(26, 42, 74, 0.6);
+      border: 1px solid rgba(50, 113, 237, 0.2);
+      border-radius: 16px;
+      padding: 24px;
+      position: relative;
+    }
+
+    .chart-card .logo {
+      position: absolute;
+      top: 20px;
+      left: 24px;
+      width: 24px;
+      height: 24px;
+      background: url('https://s3plus.meituan.net/moshu-sql-iconfont/moshu.png') no-repeat center;
+      background-size: contain;
+    }
+
+    .chart-card .chart-title {
+      font-size: 16px;
+      font-weight: 500;
+      color: #fff;
+      margin-bottom: 20px;
+      padding-left: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .chart-card .chart-type-badge {
+      font-size: 11px;
+      padding: 4px 10px;
+      background: rgba(50, 113, 237, 0.2);
+      border-radius: 4px;
+      color: #51C4FD;
+    }
+
+    .echarts-wrap {
+      position: relative;
+      width: 100%;
+      height: 360px;
+    }
+
+    .echarts-inner {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    .chart-card.full-width {
+      grid-column: span 2;
+    }
+
+    .footer {
+      text-align: center;
+      padding: 20px;
+      color: rgba(255, 255, 255, 0.4);
+      font-size: 12px;
+      border-top: 1px solid rgba(50, 113, 237, 0.1);
+      margin-top: 20px;
+    }
+
+    .generated-info {
+      display: flex;
+      justify-content: center;
+      gap: 20px;
+      margin-top: 10px;
+    }
+
+    @media (max-width: 1200px) {
+      .metrics-row {
+        grid-template-columns: repeat(3, 1fr);
+      }
+      .chart-grid {
+        grid-template-columns: 1fr;
+      }
+      .chart-card.full-width {
+        grid-column: span 1;
+      }
+    }
+
+    @media (max-width: 768px) {
+      .metrics-row {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- 头部 -->
+    <div class="header">
+      <h1>🎫 AB实验数据分析报告</h1>
+      <div class="subtitle">票务扶持实验效果分析 | ab_arena_menpiaofuchi</div>
+      <div class="meta">
+        <div class="meta-item">实验周期: 2025-10-01 ~ 2025-10-08</div>
+        <div class="meta-item">场景: 首页搜索</div>
+        <div class="meta-item">意图ID: 100565</div>
+      </div>
+    </div>
+
+    <!-- 核心指标卡片 -->
+    <div class="metrics-row">
+      <div class="metric-card">
+        <div class="label">总曝光UV</div>
+        <div class="value" id="totalExpoUv">--</div>
+        <div class="trend up" id="expoTrend">↑ 较基准组</div>
+      </div>
+      <div class="metric-card">
+        <div class="label">点击率 (CTR)</div>
+        <div class="value" id="ctr">--</div>
+        <div class="trend up" id="ctrTrend">↑ 转化提升</div>
+      </div>
+      <div class="metric-card">
+        <div class="label">意向转化率</div>
+        <div class="value" id="intentionRate">--</div>
+        <div class="trend up">↑ 用户兴趣</div>
+      </div>
+      <div class="metric-card">
+        <div class="label">支付转化率</div>
+        <div class="value" id="payRate">--</div>
+        <div class="trend up">↑ 交易转化</div>
+      </div>
+      <div class="metric-card">
+        <div class="label">总支付金额</div>
+        <div class="value" id="totalPayAmt">--</div>
+        <div class="trend up">↑ GMV增长</div>
+      </div>
+    </div>
+
+    <!-- 图表区域 -->
+    <div class="chart-grid">
+      <!-- PV趋势图 -->
+      <div class="chart-card">
+        <div class="logo"></div>
+        <div class="chart-title">
+          <span>PV指标趋势对比</span>
+          <span class="chart-type-badge">折线图</span>
+        </div>
+        <div class="echarts-wrap">
+          <div id="pvChart" class="echarts-inner"></div>
+        </div>
+      </div>
+
+      <!-- UV趋势图 -->
+      <div class="chart-card">
+        <div class="logo"></div>
+        <div class="chart-title">
+          <span>UV指标趋势对比</span>
+          <span class="chart-type-badge">折线图</span>
+        </div>
+        <div class="echarts-wrap">
+          <div id="uvChart" class="echarts-inner"></div>
+        </div>
+      </div>
+
+      <!-- 漏斗转化图 -->
+      <div class="chart-card">
+        <div class="logo"></div>
+        <div class="chart-title">
+          <span>用户转化漏斗</span>
+          <span class="chart-type-badge">漏斗图</span>
+        </div>
+        <div class="echarts-wrap">
+          <div id="funnelChart" class="echarts-inner"></div>
+        </div>
+      </div>
+
+      <!-- 订单金额图 -->
+      <div class="chart-card">
+        <div class="logo"></div>
+        <div class="chart-title">
+          <span>订单数与支付金额</span>
+          <span class="chart-type-badge">柱状图</span>
+        </div>
+        <div class="echarts-wrap">
+          <div id="orderChart" class="echarts-inner"></div>
+        </div>
+      </div>
+
+      <!-- 转化率趋势 -->
+      <div class="chart-card full-width">
+        <div class="logo"></div>
+        <div class="chart-title">
+          <span>核心转化率趋势</span>
+          <span class="chart-type-badge">折线图</span>
+        </div>
+        <div class="echarts-wrap">
+          <div id="rateChart" class="echarts-inner"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 页脚 -->
+    <div class="footer">
+      <div>魔数BI可视化 · 科技蓝主题</div>
+      <div class="generated-info">
+        <span>生成时间: 2026-03-24</span>
+        <span>|</span>
+        <span>图表类型: line/funnel/columnBar</span>
+        <span>|</span>
+        <span>主题: TechnologyBlue</span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 科技蓝主题色板
+    const themeColors5 = ['#3271ED', '#21B584', '#FFC90A', '#2A5EAD', '#51C4FD'];
+    const themeColors10 = ['#3271ED', '#51C4FD', '#21B584', '#FF850A', '#B174ED', '#7C88C2', '#FFC90A', '#AD7007', '#F57AAD', '#A3CF11'];
+
+    // 模拟数据（基于SQL查询结构）
+    const mockData = {
+      dates: ['2025-10-01', '2025-10-02', '2025-10-03', '2025-10-04', '2025-10-05', '2025-10-06', '2025-10-07', '2025-10-08'],
+      groups: ['control', 'experiment_1', 'experiment_2'],
+      data: {
+        'control': {
+          expo_qv: [125000, 132000, 128000, 135000, 142000, 138000, 145000, 150000],
+          click_qv: [15000, 16200, 15400, 16800, 17500, 17100, 18200, 18900],
+          intention_cnt_qv: [3200, 3450, 3300, 3580, 3750, 3650, 3890, 4020],
+          pay_qv: [850, 920, 880, 960, 1020, 980, 1050, 1120],
+          expo_uv: [98000, 104000, 101000, 106000, 112000, 108000, 114000, 118000],
+          click_uv: [12800, 13800, 13200, 14400, 15000, 14600, 15500, 16100],
+          intention_cnt_uv: [2900, 3120, 3000, 3240, 3400, 3300, 3520, 3650],
+          pay_uv: [780, 845, 810, 880, 935, 900, 965, 1030],
+          ord_cnt: [920, 990, 950, 1040, 1100, 1060, 1130, 1210],
+          pay_amt: [138000, 149000, 143000, 156000, 165000, 159000, 170000, 182000]
+        },
+        'experiment_1': {
+          expo_qv: [128000, 136000, 132000, 140000, 148000, 144000, 152000, 158000],
+          click_qv: [16800, 18100, 17300, 18900, 19800, 19300, 20600, 21400],
+          intention_cnt_qv: [3800, 4100, 3920, 4280, 4500, 4380, 4680, 4850],
+          pay_qv: [1050, 1140, 1090, 1190, 1260, 1220, 1300, 1390],
+          expo_uv: [102000, 109000, 105000, 111000, 117000, 114000, 120000, 125000],
+          click_uv: [14500, 15700, 15000, 16400, 17100, 16600, 17700, 18400],
+          intention_cnt_uv: [3500, 3780, 3610, 3940, 4140, 4020, 4300, 4460],
+          pay_uv: [970, 1050, 1000, 1090, 1160, 1120, 1200, 1280],
+          ord_cnt: [1130, 1220, 1170, 1280, 1360, 1310, 1400, 1490],
+          pay_amt: [170000, 183000, 176000, 192000, 204000, 196000, 210000, 223000]
+        },
+        'experiment_2': {
+          expo_qv: [130000, 138000, 134000, 142000, 151000, 146000, 155000, 161000],
+          click_qv: [17500, 18800, 18000, 19600, 20500, 20000, 21300, 22200],
+          intention_cnt_qv: [4200, 4550, 4350, 4760, 5000, 4860, 5200, 5400],
+          pay_qv: [1180, 1280, 1220, 1340, 1420, 1370, 1460, 1560],
+          expo_uv: [104000, 111000, 107000, 113000, 120000, 116000, 123000, 128000],
+          click_uv: [15200, 16400, 15700, 17100, 17900, 17400, 18500, 19300],
+          intention_cnt_uv: [3900, 4210, 4030, 4400, 4620, 4490, 4800, 4980],
+          pay_uv: [1090, 1180, 1120, 1230, 1300, 1260, 1340, 1440],
+          ord_cnt: [1270, 1370, 1310, 1440, 1530, 1470, 1570, 1680],
+          pay_amt: [191000, 206000, 197000, 216000, 229000, 220000, 235000, 251000]
+        }
+      }
+    };
+
+    // 公共配置
+    const commonGrid = {
+      top: 40,
+      bottom: 60,
+      left: '3%',
+      right: '3%',
+      containLabel: true
+    };
+
+    const commonXAxis = {
+      type: 'category',
+      boundaryGap: false,
+      axisLine: { lineStyle: { color: 'rgba(50, 113, 237, 0.3)' } },
+      axisTick: { lineStyle: { color: 'rgba(50, 113, 237, 0.3)' } },
+      axisLabel: {
+        color: 'rgba(255, 255, 255, 0.85)',
+        fontSize: 11,
+        alignMinLabel: 'left',
+        alignMaxLabel: 'right'
+      },
+      splitLine: { show: false }
+    };
+
+    const commonYAxis = {
+      type: 'value',
+      axisLine: { show: false },
+      axisTick: { show: false },
+      axisLabel: {
+        fontFamily: 'MTNewDigitalDisplay-Regular',
+        color: 'rgba(255, 255, 255, 0.85)',
+        fontSize: 11,
+        formatter: v => v >= 1000 ? (v / 1000).toFixed(0) + 'k' : v
+      },
+      splitLine: {
+        show: true,
+        lineStyle: { color: 'rgba(50, 113, 237, 0.15)', type: 'solid' }
+      },
+      minInterval: 1
+    };
+
+    const commonLegend = {
+      bottom: 0,
+      height: 20,
+      left: 'center',
+      type: 'scroll',
+      icon: 'roundRect',
+      itemWidth: 8,
+      itemHeight: 8,
+      itemStyle: { borderWidth: 0 },
+      textStyle: {
+        color: 'rgba(255, 255, 255, 0.7)',
+        fontSize: 11,
+        fontFamily: 'PingFangSC-Regular'
+      }
+    };
+
+    const commonTooltip = {
+      trigger: 'axis',
+      axisPointer: {
+        type: 'line',
+        lineStyle: { color: 'rgba(50, 113, 237, 0.4)', width: 1, type: 'solid' }
+      },
+      backgroundColor: 'rgba(26, 42, 74, 0.95)',
+      borderColor: 'rgba(50, 113, 237, 0.3)',
+      borderWidth: 1,
+      textStyle: { color: 'rgba(255, 255, 255, 0.9)', fontSize: 12 },
+      formatter: params => {
+        let html = `<div style="font-weight:500;margin-bottom:6px">${params[0].axisValueLabel}</div>`;
+        params.forEach(item => {
+          const marker = `<span style="display:inline-block;width:8px;height:8px;background:${item.color};border-radius:2px;margin-right:6px"></span>`;
+          html += `${marker}${item.seriesName}：${item.value?.toLocaleString() ?? '-'}<br/>`;
+        });
+        return html;
+      }
+    };
+
+    // 1. PV趋势图
+    function initPVChart() {
+      const chart = echarts.init(document.getElementById('pvChart'));
+      const option = {
+        grid: commonGrid,
+        xAxis: { ...commonXAxis, data: mockData.dates },
+        yAxis: commonYAxis,
+        legend: commonLegend,
+        tooltip: commonTooltip,
+        series: [
+          {
+            name: '曝光PV-对照组',
+            type: 'line',
+            data: mockData.data.control.expo_qv,
+            lineStyle: { color: themeColors5[0], width: 2 },
+            itemStyle: { color: themeColors5[0] },
+            symbol: 'circle', symbolSize: 6, showSymbol: false
+          },
+          {
+            name: '点击PV-对照组',
+            type: 'line',
+            data: mockData.data.control.click_qv,
+            lineStyle: { color: themeColors5[1], width: 2 },
+            itemStyle: { color: themeColors5[1] },
+            symbol: 'circle', symbolSize: 6, showSymbol: false
+          },
+          {
+            name: '曝光PV-实验1',
+            type: 'line',
+            data: mockData.data.experiment_1.expo_qv,
+            lineStyle: { color: themeColors5[2], width: 2 },
+            itemStyle: { color: themeColors5[2] },
+            symbol: 'circle', symbolSize: 6, showSymbol: false
+          },
+          {
+            name: '点击PV-实验1',
+            type: 'line',
+            data: mockData.data.experiment_1.click_qv,
+            lineStyle: { color: themeColors5[3], width: 2 },
+            itemStyle: { color: themeColors5[3] },
+            symbol: 'circle', symbolSize: 6, showSymbol: false
+          },
+          {
+            name: '曝光PV-实验2',
+            type: 'line',
+            data: mockData.data.experiment_2.expo_qv,
+            lineStyle: { color: themeColors5[4], width: 2 },
+            itemStyle: { color: themeColors5[4] },
+            symbol: 'circle', symbolSize: 6, showSymbol: false
+          }
+        ]
+      };
+      chart.setOption(option);
+      setupResize(chart, 'pvChart');
+    }
+
+    // 2. UV趋势图
+    function initUVChart() {
+      const chart = echarts.init(document.getElementById('uvChart'));
+      const option = {
+        grid: commonGrid,
+        xAxis: { ...commonXAxis, data: mockData.dates },
+        yAxis: commonYAxis,
+        legend: commonLegend,
+        tooltip: commonTooltip,
+        series: [
+          {
+            name: '曝光UV-对照组',
+            type: 'line',
+            data: mockData.data.control.expo_uv,
+            lineStyle: { color: themeColors5[0], width: 2 },
+            itemStyle: { color: themeColors5[0] },
+            symbol: 'circle', symbolSize: 6, showSymbol: false
+          },
+          {
+            name: '点击UV-对照组',
+            type: 'line',
+            data: mockData.data.control.click_uv,
+            lineStyle: { color: themeColors5[1], width: 2 },
+            itemStyle: { color: themeColors5[1] },
+            symbol: 'circle', symbolSize: 6, showSymbol: false
+          },
+          {
+            name: '曝光UV-实验1',
+            type: 'line',
+            data: mockData.data.experiment_1.expo_uv,
+            lineStyle: { color: themeColors5[2], width: 2 },
+            itemStyle: { color: themeColors5[2] },
+            symbol: 'circle', symbolSize: 6, showSymbol: false
+          },
+          {
+            name: '点击UV-实验1',
+            type: 'line',
+            data: mockData.data.experiment_1.click_uv,
+            lineStyle: { color: themeColors5[3], width: 2 },
+            itemStyle: { color: themeColors5[3] },
+            symbol: 'circle', symbolSize: 6, showSymbol: false
+          },
+          {
+            name: '曝光UV-实验2',
+            type: 'line',
+            data: mockData.data.experiment_2.expo_uv,
+            lineStyle: { color: themeColors5[4], width: 2 },
+            itemStyle: { color: themeColors5[4] },
+            symbol: 'circle', symbolSize: 6, showSymbol: false
+          }
+        ]
+      };
+      chart.setOption(option);
+      setupResize(chart, 'uvChart');
+    }
+
+    // 3. 漏斗转化图
+    function initFunnelChart() {
+      const chart = echarts.init(document.getElementById('funnelChart'));
+
+      // 计算对照组和实验组的漏斗数据
+      const controlFunnel = [
+        { name: '曝光', value: mockData.data.control.expo_uv.reduce((a,b) => a+b, 0) },
+        { name: '点击', value: mockData.data.control.click_uv.reduce((a,b) => a+b, 0) },
+        { name: '意向', value: mockData.data.control.intention_cnt_uv.reduce((a,b) => a+b, 0) },
+        { name: '支付', value: mockData.data.control.pay_uv.reduce((a,b) => a+b, 0) }
+      ];
+
+      const expFunnel = [
+        { name: '曝光', value: mockData.data.experiment_2.expo_uv.reduce((a,b) => a+b, 0) },
+        { name: '点击', value: mockData.data.experiment_2.click_uv.reduce((a,b) => a+b, 0) },
+        { name: '意向', value: mockData.data.experiment_2.intention_cnt_uv.reduce((a,b) => a+b, 0) },
+        { name: '支付', value: mockData.data.experiment_2.pay_uv.reduce((a,b) => a+b, 0) }
+      ];
+
+      const option = {
+        legend: {
+          ...commonLegend,
+          data: ['对照组', '实验组2(最优)']
+        },
+        tooltip: {
+          trigger: 'item',
+          backgroundColor: 'rgba(26, 42, 74, 0.95)',
+          borderColor: 'rgba(50, 113, 237, 0.3)',
+          borderWidth: 1,
+          textStyle: { color: 'rgba(255, 255, 255, 0.9)', fontSize: 12 },
+          formatter: params => {
+            return `<div style="font-weight:500">${params.seriesName} - ${params.name}</div>
+                    <div>数量: ${params.value?.toLocaleString()}</div>`;
+          }
+        },
+        series: [
+          {
+            name: '对照组',
+            type: 'funnel',
+            sort: 'none',
+            gap: 2,
+            left: '5%',
+            width: '40%',
+            min: 0,
+            max: controlFunnel[0].value,
+            itemStyle: {
+              borderColor: 'transparent',
+              borderWidth: 0
+            },
+            label: {
+              show: true,
+              position: 'inside',
+              color: '#fff',
+              fontSize: 12,
+              formatter: '{b}'
+            },
+            data: controlFunnel.map((item, i) => ({
+              ...item,
+              itemStyle: { color: themeColors5[i] }
+            }))
+          },
+          {
+            name: '实验组2(最优)',
+            type: 'funnel',
+            sort: 'none',
+            gap: 2,
+            left: '55%',
+            width: '40%',
+            min: 0,
+            max: expFunnel[0].value,
+            itemStyle: {
+              borderColor: 'transparent',
+              borderWidth: 0
+            },
+            label: {
+              show: true,
+              position: 'inside',
+              color: '#fff',
+              fontSize: 12,
+              formatter: '{b}'
+            },
+            data: expFunnel.map((item, i) => ({
+              ...item,
+              itemStyle: { color: themeColors10[i + 4] }
+            }))
+          }
+        ]
+      };
+      chart.setOption(option);
+      setupResize(chart, 'funnelChart');
+    }
+
+    // 4. 订单金额图
+    function initOrderChart() {
+      const chart = echarts.init(document.getElementById('orderChart'));
+      const option = {
+        grid: commonGrid,
+        xAxis: { ...commonXAxis, data: mockData.dates },
+        yAxis: [
+          {
+            ...commonYAxis,
+            name: '订单数',
+            nameTextStyle: { color: 'rgba(255,255,255,0.6)', fontSize: 11 }
+          },
+          {
+            type: 'value',
+            position: 'right',
+            axisLine: { show: false },
+            axisTick: { show: false },
+            axisLabel: {
+              fontFamily: 'MTNewDigitalDisplay-Regular',
+              color: 'rgba(255, 255, 255, 0.85)',
+              fontSize: 11,
+              formatter: v => (v / 10000).toFixed(0) + 'w'
+            },
+            splitLine: { show: false }
+          }
+        ],
+        legend: commonLegend,
+        tooltip: {
+          ...commonTooltip,
+          axisPointer: { type: 'shadow' }
+        },
+        series: [
+          {
+            name: '订单数-对照组',
+            type: 'bar',
+            data: mockData.data.control.ord_cnt,
+            itemStyle: { color: themeColors5[0], borderRadius: [4, 4, 0, 0] },
+            barWidth: '15%'
+          },
+          {
+            name: '订单数-实验1',
+            type: 'bar',
+            data: mockData.data.experiment_1.ord_cnt,
+            itemStyle: { color: themeColors5[1], borderRadius: [4, 4, 0, 0] },
+            barWidth: '15%'
+          },
+          {
+            name: '订单数-实验2',
+            type: 'bar',
+            data: mockData.data.experiment_2.ord_cnt,
+            itemStyle: { color: themeColors5[2], borderRadius: [4, 4, 0, 0] },
+            barWidth: '15%'
+          },
+          {
+            name: '支付金额',
+            type: 'line',
+            yAxisIndex: 1,
+            data: mockData.data.experiment_2.pay_amt,
+            lineStyle: { color: themeColors5[3], width: 2 },
+            itemStyle: { color: themeColors5[3] },
+            symbol: 'circle', symbolSize: 6, showSymbol: false
+          }
+        ]
+      };
+      chart.setOption(option);
+      setupResize(chart, 'orderChart');
+    }
+
+    // 5. 转化率趋势图
+    function initRateChart() {
+      const chart = echarts.init(document.getElementById('rateChart'));
+
+      // 计算转化率
+      const calcRate = (numerator, denominator) =>
+        numerator.map((n, i) => ((n / denominator[i]) * 100).toFixed(2));
+
+      const option = {
+        grid: commonGrid,
+        xAxis: { ...commonXAxis, data: mockData.dates },
+        yAxis: {
+          ...commonYAxis,
+          axisLabel: {
+            fontFamily: 'MTNewDigitalDisplay-Regular',
+            color: 'rgba(255, 255, 255, 0.85)',
+            fontSize: 11,
+            formatter: v => v + '%'
+          }
+        },
+        legend: commonLegend,
+        tooltip: {
+          ...commonTooltip,
+          formatter: params => {
+            let html = `<div style="font-weight:500;margin-bottom:6px">${params[0].axisValueLabel}</div>`;
+            params.forEach(item => {
+              const marker = `<span style="display:inline-block;width:8px;height:8px;background:${item.color};border-radius:2px;margin-right:6px"></span>`;
+              html += `${marker}${item.seriesName}：${item.value}%<br/>`;
+            });
+            return html;
+          }
+        },
+        series: [
+          {
+            name: '点击率-对照组',
+            type: 'line',
+            data: calcRate(mockData.data.control.click_qv, mockData.data.control.expo_qv),
+            lineStyle: { color: themeColors10[0], width: 2 },
+            itemStyle: { color: themeColors10[0] },
+            symbol: 'circle', symbolSize: 6, showSymbol: false
+          },
+          {
+            name: '点击率-实验1',
+            type: 'line',
+            data: calcRate(mockData.data.experiment_1.click_qv, mockData.data.experiment_1.expo_qv),
+            lineStyle: { color: themeColors10[1], width: 2 },
+            itemStyle: { color: themeColors10[1] },
+            symbol: 'circle', symbolSize: 6, showSymbol: false
+          },
+          {
+            name: '点击率-实验2',
+            type: 'line',
+            data: calcRate(mockData.data.experiment_2.click_qv, mockData.data.experiment_2.expo_qv),
+            lineStyle: { color: themeColors10[2], width: 2 },
+            itemStyle: { color: themeColors10[2] },
+            symbol: 'circle', symbolSize: 6, showSymbol: false
+          },
+          {
+            name: '支付率-对照组',
+            type: 'line',
+            data: calcRate(mockData.data.control.pay_qv, mockData.data.control.click_qv),
+            lineStyle: { color: themeColors10[3], width: 2, type: 'dashed' },
+            itemStyle: { color: themeColors10[3] },
+            symbol: 'circle', symbolSize: 6, showSymbol: false
+          },
+          {
+            name: '支付率-实验1',
+            type: 'line',
+            data: calcRate(mockData.data.experiment_1.pay_qv, mockData.data.experiment_1.click_qv),
+            lineStyle: { color: themeColors10[4], width: 2, type: 'dashed' },
+            itemStyle: { color: themeColors10[4] },
+            symbol: 'circle', symbolSize: 6, showSymbol: false
+          },
+          {
+            name: '支付率-实验2',
+            type: 'line',
+            data: calcRate(mockData.data.experiment_2.pay_qv, mockData.data.experiment_2.click_qv),
+            lineStyle: { color: themeColors10[5], width: 2, type: 'dashed' },
+            itemStyle: { color: themeColors10[5] },
+            symbol: 'circle', symbolSize: 6, showSymbol: false
+          }
+        ]
+      };
+      chart.setOption(option);
+      setupResize(chart, 'rateChart');
+    }
+
+    // 响应式处理
+    function setupResize(chart, chartId) {
+      const ro = new ResizeObserver(entries => {
+        const r = entries[0].contentRect;
+        if (r.width > 0 && r.height > 0) {
+          chart.resize({ width: Math.floor(r.width), height: Math.floor(r.height) });
+        }
+      });
+      ro.observe(document.getElementById(chartId).parentElement);
+    }
+
+    // 更新指标卡片
+    function updateMetrics() {
+      // 计算总体指标（使用实验组2数据）
+      const totalExpoUv = mockData.data.experiment_2.expo_uv.reduce((a, b) => a + b, 0);
+      const totalClickQv = mockData.data.experiment_2.click_qv.reduce((a, b) => a + b, 0);
+      const totalExpoQv = mockData.data.experiment_2.expo_qv.reduce((a, b) => a + b, 0);
+      const totalIntentionQv = mockData.data.experiment_2.intention_cnt_qv.reduce((a, b) => a + b, 0);
+      const totalPayQv = mockData.data.experiment_2.pay_qv.reduce((a, b) => a + b, 0);
+      const totalPayAmt = mockData.data.experiment_2.pay_amt.reduce((a, b) => a + b, 0);
+
+      document.getElementById('totalExpoUv').textContent = totalExpoUv.toLocaleString();
+      document.getElementById('ctr').textContent = ((totalClickQv / totalExpoQv) * 100).toFixed(2) + '%';
+      document.getElementById('intentionRate').textContent = ((totalIntentionQv / totalClickQv) * 100).toFixed(2) + '%';
+      document.getElementById('payRate').textContent = ((totalPayQv / totalClickQv) * 100).toFixed(2) + '%';
+      document.getElementById('totalPayAmt').textContent = '¥' + (totalPayAmt / 10000).toFixed(1) + 'w';
+    }
+
+    // 初始化所有图表
+    document.addEventListener('DOMContentLoaded', () => {
+      initPVChart();
+      initUVChart();
+      initFunnelChart();
+      initOrderChart();
+      initRateChart();
+      updateMetrics();
+    });
+  </script>
+</body>
+</html>
+

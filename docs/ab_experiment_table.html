@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AB实验数据表格 - 票务扶持实验</title>
+  <link rel="stylesheet" href="https://unpkg.com/@antv/s2/dist/s2.min.css">
+  <script src="https://unpkg.com/@antv/s2/dist/s2.min.js"></script>
+  <style>
+    @font-face {
+      font-family: 'MTNewDigitalDisplay-Regular';
+      src: url('https://s3plus.meituan.net/moshu-sql-iconfont/MTNewDigitalDisplay-Regular.otf') format('opentype');
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'MTNewDigitalDisplay-Medium';
+      src: url('https://s3plus.meituan.net/moshu-sql-iconfont/MTNewDigitalDisplay-Medium.otf') format('opentype');
+      font-style: normal;
+      font-display: swap;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'PingFangSC-Regular', 'Microsoft YaHei', sans-serif;
+      background: linear-gradient(135deg, #0a1628 0%, #1a2a4a 50%, #0d1b2e 100%);
+      min-height: 100vh;
+      color: #fff;
+      padding: 30px;
+    }
+
+    .container {
+      max-width: 1600px;
+      margin: 0 auto;
+    }
+
+    .header {
+      text-align: center;
+      margin-bottom: 30px;
+      padding: 24px;
+      background: rgba(50, 113, 237, 0.1);
+      border: 1px solid rgba(50, 113, 237, 0.3);
+      border-radius: 12px;
+      position: relative;
+    }
+
+    .header::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, #3271ED, transparent);
+    }
+
+    .header h1 {
+      font-size: 24px;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    .header .subtitle {
+      font-size: 13px;
+      color: rgba(255, 255, 255, 0.7);
+    }
+
+    .meta {
+      display: flex;
+      justify-content: center;
+      gap: 24px;
+      margin-top: 16px;
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.6);
+    }
+
+    .meta-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .meta-item::before {
+      content: '';
+      width: 5px;
+      height: 5px;
+      background: #3271ED;
+      border-radius: 50%;
+    }
+
+    .table-card {
+      background: rgba(255, 255, 255, 0.98);
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 4px 24px rgba(0, 0, 0, 0.3);
+      margin-bottom: 24px;
+    }
+
+    .table-header {
+      background: linear-gradient(90deg, #3271ED, #51C4FD);
+      padding: 16px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .table-header .title {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .table-header .logo {
+      width: 20px;
+      height: 20px;
+      background: url('https://s3plus.meituan.net/moshu-sql-iconfont/moshu.png') no-repeat center;
+      background-size: contain;
+      filter: brightness(0) invert(1);
+    }
+
+    .table-header h2 {
+      font-size: 16px;
+      font-weight: 500;
+      color: #fff;
+    }
+
+    .table-header .badge {
+      font-size: 11px;
+      padding: 4px 10px;
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: 4px;
+      color: #fff;
+    }
+
+    .table-wrapper {
+      padding: 0;
+    }
+
+    #tableContainer {
+      width: 100%;
+      height: auto;
+    }
+
+    #crosstabContainer {
+      width: 100%;
+      height: auto;
+    }
+
+    .summary-cards {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .summary-card {
+      background: rgba(50, 113, 237, 0.15);
+      border: 1px solid rgba(50, 113, 237, 0.3);
+      border-radius: 10px;
+      padding: 20px;
+      text-align: center;
+    }
+
+    .summary-card .label {
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.7);
+      margin-bottom: 8px;
+    }
+
+    .summary-card .value {
+      font-family: 'MTNewDigitalDisplay-Medium', sans-serif;
+      font-size: 28px;
+      color: #51C4FD;
+    }
+
+    .summary-card .sub {
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.5);
+      margin-top: 6px;
+    }
+
+    .footer {
+      text-align: center;
+      padding: 16px;
+      color: rgba(255, 255, 255, 0.4);
+      font-size: 11px;
+      border-top: 1px solid rgba(50, 113, 237, 0.1);
+    }
+
+    @media (max-width: 1024px) {
+      .summary-cards {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- 头部 -->
+    <div class="header">
+      <h1>🎫 AB实验数据表格</h1>
+      <div class="subtitle">票务扶持实验效果分析 | ab_arena_menpiaofuchi</div>
+      <div class="meta">
+        <div class="meta-item">实验周期: 2025-10-01 ~ 2025-10-08</div>
+        <div class="meta-item">场景: 首页搜索</div>
+        <div class="meta-item">意图ID: 100565</div>
+      </div>
+    </div>
+
+    <!-- 汇总卡片 -->
+    <div class="summary-cards">
+      <div class="summary-card">
+        <div class="label">总数据行数</div>
+        <div class="value">24</div>
+        <div class="sub">8天 × 3组</div>
+      </div>
+      <div class="summary-card">
+        <div class="label">维度数量</div>
+        <div class="value">2</div>
+        <div class="sub">日期 + 实验组</div>
+      </div>
+      <div class="summary-card">
+        <div class="label">指标数量</div>
+        <div class="value">10</div>
+        <div class="sub">PV/UV/转化指标</div>
+      </div>
+      <div class="summary-card">
+        <div class="label">总支付金额</div>
+        <div class="value">¥166.4w</div>
+        <div class="sub">实验期间累计</div>
+      </div>
+    </div>
+
+    <!-- 明细表 -->
+    <div class="table-card">
+      <div class="table-header">
+        <div class="title">
+          <div class="logo"></div>
+          <h2>实验数据明细表</h2>
+        </div>
+        <span class="badge">明细表 Table</span>
+      </div>
+      <div class="table-wrapper">
+        <div id="tableContainer"></div>
+      </div>
+    </div>
+
+    <!-- 交叉表 -->
+    <div class="table-card">
+      <div class="table-header">
+        <div class="title">
+          <div class="logo"></div>
+          <h2>实验组指标交叉表</h2>
+        </div>
+        <span class="badge">交叉表 Crosstab</span>
+      </div>
+      <div class="table-wrapper">
+        <div id="crosstabContainer"></div>
+      </div>
+    </div>
+
+    <!-- 页脚 -->
+    <div class="footer">
+      魔数BI可视化 · 科技蓝主题 · 生成时间: 2026-03-24
+    </div>
+  </div>
+
+  <script>
+    // 模拟数据（基于SQL查询结构）
+    const rawData = [];
+    const dates = ['2025-10-01', '2025-10-02', '2025-10-03', '2025-10-04', '2025-10-05', '2025-10-06', '2025-10-07', '2025-10-08'];
+    const groups = [
+      { code: 'control', name: '对照组' },
+      { code: 'experiment_1', name: '实验组1' },
+      { code: 'experiment_2', name: '实验组2' }
+    ];
+
+    const mockValues = {
+      'control': {
+        expo_qv: [125000, 132000, 128000, 135000, 142000, 138000, 145000, 150000],
+        click_qv: [15000, 16200, 15400, 16800, 17500, 17100, 18200, 18900],
+        intention_cnt_qv: [3200, 3450, 3300, 3580, 3750, 3650, 3890, 4020],
+        pay_qv: [850, 920, 880, 960, 1020, 980, 1050, 1120],
+        expo_uv: [98000, 104000, 101000, 106000, 112000, 108000, 114000, 118000],
+        click_uv: [12800, 13800, 13200, 14400, 15000, 14600, 15500, 16100],
+        intention_cnt_uv: [2900, 3120, 3000, 3240, 3400, 3300, 3520, 3650],
+        pay_uv: [780, 845, 810, 880, 935, 900, 965, 1030],
+        ord_cnt: [920, 990, 950, 1040, 1100, 1060, 1130, 1210],
+        pay_amt: [138000, 149000, 143000, 156000, 165000, 159000, 170000, 182000]
+      },
+      'experiment_1': {
+        expo_qv: [128000, 136000, 132000, 140000, 148000, 144000, 152000, 158000],
+        click_qv: [16800, 18100, 17300, 18900, 19800, 19300, 20600, 21400],
+        intention_cnt_qv: [3800, 4100, 3920, 4280, 4500, 4380, 4680, 4850],
+        pay_qv: [1050, 1140, 1090, 1190, 1260, 1220, 1300, 1390],
+        expo_uv: [102000, 109000, 105000, 111000, 117000, 114000, 120000, 125000],
+        click_uv: [14500, 15700, 15000, 16400, 17100, 16600, 17700, 18400],
+        intention_cnt_uv: [3500, 3780, 3610, 3940, 4140, 4020, 4300, 4460],
+        pay_uv: [970, 1050, 1000, 1090, 1160, 1120, 1200, 1280],
+        ord_cnt: [1130, 1220, 1170, 1280, 1360, 1310, 1400, 1490],
+        pay_amt: [170000, 183000, 176000, 192000, 204000, 196000, 210000, 223000]
+      },
+      'experiment_2': {
+        expo_qv: [130000, 138000, 134000, 142000, 151000, 146000, 155000, 161000],
+        click_qv: [17500, 18800, 18000, 19600, 20500, 20000, 21300, 22200],
+        intention_cnt_qv: [4200, 4550, 4350, 4760, 5000, 4860, 5200, 5400],
+        pay_qv: [1180, 1280, 1220, 1340, 1420, 1370, 1460, 1560],
+        expo_uv: [104000, 111000, 107000, 113000, 120000, 116000, 123000, 128000],
+        click_uv: [15200, 16400, 15700, 17100, 17900, 17400, 18500, 19300],
+        intention_cnt_uv: [3900, 4210, 4030, 4400, 4620, 4490, 4800, 4980],
+        pay_uv: [1090, 1180, 1120, 1230, 1300, 1260, 1340, 1440],
+        ord_cnt: [1270, 1370, 1310, 1440, 1530, 1470, 1570, 1680],
+        pay_amt: [191000, 206000, 197000, 216000, 229000, 220000, 235000, 251000]
+      }
+    };
+
+    // 构建数据
+    groups.forEach(group => {
+      dates.forEach((date, i) => {
+        rawData.push({
+          partition_date: date,
+          flowkey_suffix: group.name,
+          expo_qv: mockValues[group.code].expo_qv[i],
+          click_qv: mockValues[group.code].click_qv[i],
+          intention_cnt_qv: mockValues[group.code].intention_cnt_qv[i],
+          pay_qv: mockValues[group.code].pay_qv[i],
+          expo_uv: mockValues[group.code].expo_uv[i],
+          click_uv: mockValues[group.code].click_uv[i],
+          intention_cnt_uv: mockValues[group.code].intention_cnt_uv[i],
+          pay_uv: mockValues[group.code].pay_uv[i],
+          ord_cnt: mockValues[group.code].ord_cnt[i],
+          pay_amt: mockValues[group.code].pay_amt[i]
+        });
+      });
+    });
+
+    // 字段定义
+    const dimensions = [
+      { code: 'partition_date', name: '日期', type: 'DATE' },
+      { code: 'flowkey_suffix', name: '实验组', type: 'TEXT' }
+    ];
+
+    const metrics = [
+      { code: 'expo_qv', name: '曝光PV', type: 'NUMBER' },
+      { code: 'click_qv', name: '点击PV', type: 'NUMBER' },
+      { code: 'intention_cnt_qv', name: '意向PV', type: 'NUMBER' },
+      { code: 'pay_qv', name: '支付PV', type: 'NUMBER' },
+      { code: 'expo_uv', name: '曝光UV', type: 'NUMBER' },
+      { code: 'click_uv', name: '点击UV', type: 'NUMBER' },
+      { code: 'intention_cnt_uv', name: '意向UV', type: 'NUMBER' },
+      { code: 'pay_uv', name: '支付UV', type: 'NUMBER' },
+      { code: 'ord_cnt', name: '订单数', type: 'NUMBER' },
+      { code: 'pay_amt', name: '支付金额', type: 'NUMBER' }
+    ];
+
+    // 工具函数
+    const isPercentField = (name) => /率|百分比|percent|%|占比/i.test(name);
+
+    const numberFormatter = (val, isPercent = false) => {
+      if (val === null || val === undefined || val === '') return '--';
+      if (typeof val !== 'number') return String(val);
+      if (isPercent) return (val * 100).toFixed(2) + '%';
+      return val.toLocaleString('zh-CN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+    };
+
+    const fieldTypeMap = {};
+    [...dimensions, ...metrics].forEach(f => { fieldTypeMap[f.code] = f; });
+
+    // 自定义单元格：数字右对齐
+    class CustomDataCell extends S2.DataCell {
+      getTextStyle() {
+        const base = super.getTextStyle();
+        const cfg = fieldTypeMap[this.meta.valueField];
+        return Object.assign({}, base, {
+          textAlign: (cfg && cfg.type === 'NUMBER') ? 'right' : 'left',
+        });
+      }
+    }
+
+    // 1. 明细表
+    function initTable() {
+      const container = document.getElementById('tableContainer');
+      const containerWidth = container.offsetWidth;
+      const rowHeight = 36;
+      const headerHeight = 36;
+      const rowCount = rawData.length;
+      const totalHeight = Math.min(500, headerHeight + rowCount * rowHeight + 10);
+
+      const dataCfg = {
+        fields: {
+          columns: [...dimensions.map(d => d.code), ...metrics.map(m => m.code)],
+        },
+        meta: [...dimensions, ...metrics].map(field => ({
+          field: field.code,
+          name: field.name,
+          formatter: val => {
+            if (val === null || val === undefined || val === '') return '--';
+            if (field.type === 'NUMBER' && typeof val === 'number')
+              return numberFormatter(val, isPercentField(field.name));
+            return String(val);
+          },
+        })),
+        data: rawData,
+      };
+
+      const options = {
+        width: containerWidth,
+        height: totalHeight,
+        dataCell: (viewMeta, spreadsheet) => new CustomDataCell(viewMeta, spreadsheet),
+        interaction: {
+          copy: { enable: true },
+          hoverHighlight: true,
+          hoverFocus: true,
+          brushSelection: { dataCell: true, rowCell: true, colCell: true },
+        },
+        style: {
+          layoutWidthType: 'adaptive',
+          colCell: { height: headerHeight },
+          rowCell: { height: rowHeight },
+        },
+      };
+
+      const s2 = new S2.TableSheet(container, dataCfg, options);
+      s2.setThemeCfg({ name: 'gray' });
+      s2.setTheme({
+        background: { color: '#FFFFFF' },
+        colCell: {
+          text: { fontSize: 13, fill: '#656A72', fontWeight: 500, opacity: 1, textAlign: 'center' },
+          bolderText: { fontSize: 13, fill: '#656A72', fontWeight: 500, opacity: 1, textAlign: 'center' },
+          measureText: { fontSize: 13, fill: '#656A72', fontWeight: 500, opacity: 1 },
+          cell: {
+            backgroundColor: '#F7F8FA',
+            interactionState: { prepareSelect: { borderColor: '#3271ED' } }
+          },
+          icon: { size: 12, margin: { right: 4, left: 4 } },
+        },
+        dataCell: {
+          text: { fontSize: 12, fill: '#111925', fontWeight: 'normal', opacity: 1, linkTextFill: '#3271ED' },
+          cell: {
+            padding: { top: 0, right: 8, bottom: 0, left: 8 },
+            backgroundColor: '#FFFFFF',
+            crossBackgroundColor: '#FAFBFC',
+            interactionState: {
+              selected: { backgroundColor: '#E8F1FF', borderColor: '#3271ED', borderWidth: 1, borderOpacity: 1 },
+              prepareSelect: { borderColor: '#3271ED', borderOpacity: 1 },
+              hoverFocus: { backgroundColor: '#F0F6FF' },
+            },
+          },
+        },
+        rowCell: {
+          text: { fontSize: 12, fill: '#3271ED', fontWeight: 'normal', opacity: 1 },
+          bolderText: { fontSize: 12, fill: '#3271ED', fontWeight: 500, opacity: 1 },
+          measureText: { fontSize: 12, fill: '#3271ED', opacity: 1 },
+          cell: {
+            backgroundColor: '#F7F8FA',
+            interactionState: { prepareSelect: { borderColor: '#3271ED' } }
+          },
+        },
+        cornerCell: {
+          text: { fontSize: 13, fill: '#656A72', fontWeight: 500, opacity: 1 },
+          bolderText: { fontSize: 13, fill: '#656A72', fontWeight: 500, opacity: 1 },
+          icon: { size: 12 },
+        },
+        resizeArea: { size: 2, background: '#3271ED', guideLineColor: '#3271ED', guideLineDash: [5, 1] },
+      });
+      s2.render();
+
+      // 响应式
+      const ro = new ResizeObserver(entries => {
+        const r = entries[0].contentRect;
+        if (r.width > 0) {
+          s2.changeSheetSize(r.width, totalHeight);
+          s2.render();
+        }
+      });
+      ro.observe(container.parentElement);
+    }
+
+    // 2. 交叉表 - 按实验组汇总
+    function initCrosstab() {
+      const container = document.getElementById('crosstabContainer');
+      const containerWidth = container.offsetWidth;
+
+      // 按实验组汇总数据
+      const summaryData = groups.map(group => {
+        const groupData = rawData.filter(d => d.flowkey_suffix === group.name);
+        return {
+          flowkey_suffix: group.name,
+          expo_qv: groupData.reduce((sum, d) => sum + d.expo_qv, 0),
+          click_qv: groupData.reduce((sum, d) => sum + d.click_qv, 0),
+          intention_cnt_qv: groupData.reduce((sum, d) => sum + d.intention_cnt_qv, 0),
+          pay_qv: groupData.reduce((sum, d) => sum + d.pay_qv, 0),
+          expo_uv: groupData.reduce((sum, d) => sum + d.expo_uv, 0),
+          click_uv: groupData.reduce((sum, d) => sum + d.click_uv, 0),
+          intention_cnt_uv: groupData.reduce((sum, d) => sum + d.intention_cnt_uv, 0),
+          pay_uv: groupData.reduce((sum, d) => sum + d.pay_uv, 0),
+          ord_cnt: groupData.reduce((sum, d) => sum + d.ord_cnt, 0),
+          pay_amt: groupData.reduce((sum, d) => sum + d.pay_amt, 0),
+        };
+      });
+
+      const crosstabDimensions = [
+        { code: 'flowkey_suffix', name: '实验组', type: 'TEXT' }
+      ];
+
+      const dataCfg = {
+        fields: {
+          rows: ['flowkey_suffix'],
+          cols: [],
+          values: metrics.map(m => m.code),
+          valueInCols: true,
+        },
+        meta: [...crosstabDimensions, ...metrics].map(field => ({
+          field: field.code,
+          name: field.name,
+          formatter: val => {
+            if (val === null || val === undefined || val === '') return '--';
+            if (field.type === 'NUMBER' && typeof val === 'number')
+              return numberFormatter(val, isPercentField(field.name));
+            return String(val);
+          },
+        })),
+        data: summaryData,
+        totalData: [],
+      };
+
+      const options = {
+        width: containerWidth,
+        height: 200,
+        dataCell: (viewMeta, spreadsheet) => new CustomDataCell(viewMeta, spreadsheet),
+        interaction: {
+          copy: { enable: true },
+          hoverHighlight: true,
+          hoverFocus: true,
+          brushSelection: { dataCell: true, rowCell: true, colCell: true },
+        },
+        style: {
+          layoutWidthType: 'adaptive',
+          colCell: { height: 36 },
+          rowCell: { height: 36, width: 100 },
+          dataCell: { width: 120 },
+        },
+      };
+
+      const s2 = new S2.PivotSheet(container, dataCfg, options);
+      s2.setThemeCfg({ name: 'gray' });
+      s2.setTheme({
+        background: { color: '#FFFFFF' },
+        colCell: {
+          text: { fontSize: 13, fill: '#656A72', fontWeight: 500, opacity: 1, textAlign: 'center' },
+          bolderText: { fontSize: 13, fill: '#656A72', fontWeight: 500, opacity: 1, textAlign: 'center' },
+          measureText: { fontSize: 13, fill: '#656A72', fontWeight: 500, opacity: 1 },
+          cell: {
+            backgroundColor: '#F7F8FA',
+            interactionState: { prepareSelect: { borderColor: '#3271ED' } }
+          },
+          icon: { size: 12, margin: { right: 4, left: 4 } },
+        },
+        dataCell: {
+          text: { fontSize: 12, fill: '#111925', fontWeight: 'normal', opacity: 1, linkTextFill: '#3271ED' },
+          cell: {
+            padding: { top: 0, right: 8, bottom: 0, left: 8 },
+            backgroundColor: '#FFFFFF',
+            crossBackgroundColor: '#FAFBFC',
+            interactionState: {
+              selected: { backgroundColor: '#E8F1FF', borderColor: '#3271ED', borderWidth: 1, borderOpacity: 1 },
+              prepareSelect: { borderColor: '#3271ED', borderOpacity: 1 },
+              hoverFocus: { backgroundColor: '#F0F6FF' },
+            },
+          },
+        },
+        rowCell: {
+          text: { fontSize: 13, fill: '#3271ED', fontWeight: 600, opacity: 1 },
+          bolderText: { fontSize: 13, fill: '#3271ED', fontWeight: 600, opacity: 1 },
+          measureText: { fontSize: 13, fill: '#3271ED', opacity: 1 },
+          cell: {
+            backgroundColor: '#F7F8FA',
+            interactionState: { prepareSelect: { borderColor: '#3271ED' } }
+          },
+        },
+        cornerCell: {
+          text: { fontSize: 13, fill: '#656A72', fontWeight: 500, opacity: 1 },
+          bolderText: { fontSize: 13, fill: '#656A72', fontWeight: 500, opacity: 1 },
+          icon: { size: 12 },
+        },
+        resizeArea: { size: 2, background: '#3271ED', guideLineColor: '#3271ED', guideLineDash: [5, 1] },
+      });
+      s2.render();
+
+      // 响应式
+      const ro = new ResizeObserver(entries => {
+        const r = entries[0].contentRect;
+        if (r.width > 0) {
+          s2.changeSheetSize(r.width, 200);
+          s2.render();
+        }
+      });
+      ro.observe(container.parentElement);
+    }
+
+    // 初始化
+    document.addEventListener('DOMContentLoaded', () => {
+      initTable();
+      initCrosstab();
+    });
+  </script>
+</body>
+</html>
+
