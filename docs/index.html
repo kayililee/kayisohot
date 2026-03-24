@@ -281,20 +281,6 @@
       border-top: 1px solid rgba(50, 113, 237, 0.1);
       margin-top: 20px;
     }
-
-    /* 指标类型标签 */
-    .metric-type-tag {
-      display: inline-block;
-      padding: 2px 6px;
-      border-radius: 3px;
-      font-size: 10px;
-      margin-right: 4px;
-    }
-
-    .metric-type-tag.baseline { background: #e8e8e8; color: #666; }
-    .metric-type-tag.normalized { background: #e3f2fd; color: #1976d2; }
-    .metric-type-tag.abs-diff { background: #fff3e0; color: #e65100; }
-    .metric-type-tag.rel-diff { background: #e8f5e9; color: #2e7d32; }
   </style>
 </head>
 <body>
@@ -513,6 +499,9 @@
 
     const bizTypes = ['到餐', '外卖', '酒店', '门票'];
 
+    // 日期列表
+    const dateList = ['2025-10-01', '2025-10-02', '2025-10-03', '2025-10-04', '2025-10-05', '2025-10-06', '2025-10-07', '2025-10-08'];
+
     // 核心指标定义
     const metrics = [
       { code: 'search_qv', name: '搜索QV', desc: '用户利用搜索词表达诉求并获取相关信息的行为数' },
@@ -551,20 +540,84 @@
         }
       };
 
-      if (withBiz) {
-        bizTypes.forEach(biz => {
+      // 遍历日期
+      dateList.forEach((date, dateIdx) => {
+        const dateFactor = 0.9 + Math.random() * 0.2; // 每天有轻微波动
+
+        if (withBiz) {
+          bizTypes.forEach(biz => {
+            const bizFactor = Math.random() * 0.3 + 0.7;
+
+            experimentGroups.forEach(group => {
+              const base = baselineValues[group.code];
+
+              // 对照组基准值
+              const baseline = {};
+              metrics.forEach(m => {
+                baseline[m.code] = Math.round(base[m.code] * bizFactor * dateFactor * (m.isRate ? 1 : 1));
+              });
+
+              data.push({
+                date: date,
+                biz_type: biz,
+                exp_group: group.name,
+                metric_type: '基准值',
+                ...baseline
+              });
+
+              if (group.code !== 'control') {
+                // 归一值
+                const normalized = {};
+                metrics.forEach(m => {
+                  normalized[m.code] = Math.round(baseline[m.code] * (1 + Math.random() * 0.15));
+                });
+                data.push({
+                  date: date,
+                  biz_type: biz,
+                  exp_group: group.name,
+                  metric_type: '归一值',
+                  ...normalized
+                });
+
+                // 绝对差值
+                const absDiff = {};
+                metrics.forEach(m => {
+                  absDiff[m.code] = normalized[m.code] - baseline[m.code];
+                });
+                data.push({
+                  date: date,
+                  biz_type: biz,
+                  exp_group: group.name,
+                  metric_type: '绝对差值',
+                  ...absDiff
+                });
+
+                // 相对差值
+                const relDiff = {};
+                metrics.forEach(m => {
+                  relDiff[m.code] = ((normalized[m.code] - baseline[m.code]) / baseline[m.code] * 100).toFixed(2) + '%';
+                });
+                data.push({
+                  date: date,
+                  biz_type: biz,
+                  exp_group: group.name,
+                  metric_type: '相对差值',
+                  ...relDiff
+                });
+              }
+            });
+          });
+        } else {
           experimentGroups.forEach(group => {
             const base = baselineValues[group.code];
-            const bizFactor = Math.random() * 0.3 + 0.7;
 
             // 对照组基准值
             const baseline = {};
             metrics.forEach(m => {
-              baseline[m.code] = Math.round(base[m.code] * bizFactor * (m.isRate ? 1 : 1));
+              baseline[m.code] = Math.round(base[m.code] * dateFactor * (m.isRate ? 1 : 1));
             });
-
             data.push({
-              biz_type: biz,
+              date: date,
               exp_group: group.name,
               metric_type: '基准值',
               ...baseline
@@ -574,10 +627,10 @@
               // 归一值
               const normalized = {};
               metrics.forEach(m => {
-                normalized[m.code] = Math.round(baseline[m.code] * (1 + Math.random() * 0.15));
+                normalized[m.code] = Math.round(baseline[m.code] * (1 + (group.code === 'exp1' ? 0.12 : 0.18)));
               });
               data.push({
-                biz_type: biz,
+                date: date,
                 exp_group: group.name,
                 metric_type: '归一值',
                 ...normalized
@@ -589,7 +642,7 @@
                 absDiff[m.code] = normalized[m.code] - baseline[m.code];
               });
               data.push({
-                biz_type: biz,
+                date: date,
                 exp_group: group.name,
                 metric_type: '绝对差值',
                 ...absDiff
@@ -601,65 +654,15 @@
                 relDiff[m.code] = ((normalized[m.code] - baseline[m.code]) / baseline[m.code] * 100).toFixed(2) + '%';
               });
               data.push({
-                biz_type: biz,
+                date: date,
                 exp_group: group.name,
                 metric_type: '相对差值',
                 ...relDiff
               });
             }
           });
-        });
-      } else {
-        experimentGroups.forEach(group => {
-          const base = baselineValues[group.code];
-
-          // 对照组基准值
-          const baseline = {};
-          metrics.forEach(m => {
-            baseline[m.code] = base[m.code];
-          });
-          data.push({
-            exp_group: group.name,
-            metric_type: '基准值',
-            ...baseline
-          });
-
-          if (group.code !== 'control') {
-            // 归一值
-            const normalized = {};
-            metrics.forEach(m => {
-              normalized[m.code] = Math.round(base[m.code] * (1 + (group.code === 'exp1' ? 0.12 : 0.18)));
-            });
-            data.push({
-              exp_group: group.name,
-              metric_type: '归一值',
-              ...normalized
-            });
-
-            // 绝对差值
-            const absDiff = {};
-            metrics.forEach(m => {
-              absDiff[m.code] = normalized[m.code] - baseline[m.code];
-            });
-            data.push({
-              exp_group: group.name,
-              metric_type: '绝对差值',
-              ...absDiff
-            });
-
-            // 相对差值
-            const relDiff = {};
-            metrics.forEach(m => {
-              relDiff[m.code] = ((normalized[m.code] - baseline[m.code]) / baseline[m.code] * 100).toFixed(2) + '%';
-            });
-            data.push({
-              exp_group: group.name,
-              metric_type: '相对差值',
-              ...relDiff
-            });
-          }
-        });
-      }
+        }
+      });
 
       return data;
     }
@@ -682,9 +685,10 @@
 
       const containerWidth = container.offsetWidth || 1000;
 
+      // 第一列为日期
       const dimensions = withBiz
-        ? [{ code: 'biz_type', name: '归属业务', type: 'TEXT' }, { code: 'exp_group', name: '实验分组', type: 'TEXT' }, { code: 'metric_type', name: '指标类型', type: 'TEXT' }]
-        : [{ code: 'exp_group', name: '实验分组', type: 'TEXT' }, { code: 'metric_type', name: '指标类型', type: 'TEXT' }];
+        ? [{ code: 'date', name: '日期', type: 'DATE' }, { code: 'biz_type', name: '归属业务', type: 'TEXT' }, { code: 'exp_group', name: '实验分组', type: 'TEXT' }, { code: 'metric_type', name: '指标类型', type: 'TEXT' }]
+        : [{ code: 'date', name: '日期', type: 'DATE' }, { code: 'exp_group', name: '实验分组', type: 'TEXT' }, { code: 'metric_type', name: '指标类型', type: 'TEXT' }];
 
       const metricFields = metrics.map(m => ({
         field: m.code,
@@ -718,7 +722,7 @@
 
       const rowHeight = 36;
       const rowCount = data.length;
-      const totalHeight = Math.min(400, 36 + rowCount * rowHeight + 10);
+      const totalHeight = Math.min(500, 36 + rowCount * rowHeight + 10);
 
       const options = {
         width: containerWidth,
